@@ -234,10 +234,9 @@ textarea{min-height:110px;resize:vertical}
 </style>
 <div class="login" id="login" hidden><div class="box">
   <h1>My Budget</h1>
-  <div id="loginStep1"><p>Sign in with your email. We will send you a 6-digit code.</p>
-    <form id="loginForm"><input id="loginEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" aria-label="Email" required><button type="submit" id="loginBtn">Send code</button></form></div>
+  <div id="loginStep1"><p>Sign in with your email. We will send you a sign-in link. You only do this once on each device.</p>
+    <form id="loginForm"><input id="loginEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" aria-label="Email" required><button type="submit" id="loginBtn">Send sign-in link</button></form></div>
   <div id="loginStep2" hidden><p id="loginSent"></p>
-    <form id="codeForm"><input id="loginCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="6-digit code" aria-label="Code from email" required><button type="submit" id="codeBtn">Sign in</button></form>
     <button class="lk" id="loginBack" type="button">Use a different email</button></div>
   <div class="msg" id="loginMsg" role="status"></div>
 </div></div>
@@ -647,10 +646,7 @@ function showLogin(msg){$('login').hidden=false;$('loginMsg').textContent=msg||'
 $('loginForm').onsubmit=async e=>{e.preventDefault();const email=$('loginEmail').value.trim();if(!email)return;$('loginBtn').disabled=true;$('loginMsg').textContent='Sending…';
   const{error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});$('loginBtn').disabled=false;
   if(error){$('loginMsg').textContent=error.message;return}
-  $('loginStep1').hidden=true;$('loginStep2').hidden=false;$('loginSent').textContent=`We sent a code to ${email}. Enter it below, or tap the link in the email on this device.`;$('loginMsg').textContent='';$('loginCode').focus()};
-$('codeForm').onsubmit=async e=>{e.preventDefault();const token=$('loginCode').value.replace(/\s/g,'');$('codeBtn').disabled=true;$('loginMsg').textContent='Checking…';
-  const{error}=await sb.auth.verifyOtp({email:$('loginEmail').value.trim(),token,type:'email'});$('codeBtn').disabled=false;
-  $('loginMsg').textContent=error?"That code didn't work. Check it, or send a new one.":''};
+  $('loginStep1').hidden=true;$('loginStep2').hidden=false;$('loginSent').textContent=`We sent a sign-in link to ${email}. Open the email on this phone or computer and tap "Sign in". It brings you straight back here, signed in.`;$('loginMsg').textContent=''};
 $('loginBack').onclick=()=>{$('loginStep2').hidden=true;$('loginStep1').hidden=false;$('loginMsg').textContent=''};
 
 /* ---------- load ---------- */
