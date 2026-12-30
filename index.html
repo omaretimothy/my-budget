@@ -234,10 +234,14 @@ textarea{min-height:110px;resize:vertical}
 </style>
 <div class="login" id="login" hidden><div class="box">
   <h1>My Budget</h1>
-  <div id="loginStep1"><p>Sign in with your email. We will send you a sign-in link. You only do this once on each device.</p>
-    <form id="loginForm"><input id="loginEmail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" aria-label="Email" required><button type="submit" id="loginBtn">Send sign-in link</button></form></div>
-  <div id="loginStep2" hidden><p id="loginSent"></p>
-    <button class="lk" id="loginBack" type="button">Use a different email</button></div>
+  <p id="loginIntro">Sign in to your budget.</p>
+  <form id="loginForm">
+    <input id="loginEmail" type="email" inputmode="email" autocomplete="email" placeholder="Email" aria-label="Email" required>
+    <input id="loginPass" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password" minlength="8" required>
+    <button type="submit" id="loginBtn">Sign in</button>
+  </form>
+  <button class="lk" id="loginMode" type="button">First time here? Create your account</button><br>
+  <button class="lk" id="loginForgot" type="button">Forgot password?</button>
   <div class="msg" id="loginMsg" role="status"></div>
 </div></div>
 <div class="toast" id="toast" hidden role="status"><span id="toastT"></span><button id="toastU" hidden>Undo</button></div>
@@ -643,11 +647,29 @@ document.addEventListener('click',async e=>{if(e.target.id==='signOut'){await sb
 
 /* ---------- sign in ---------- */
 function showLogin(msg){$('login').hidden=false;$('loginMsg').textContent=msg||''}
-$('loginForm').onsubmit=async e=>{e.preventDefault();const email=$('loginEmail').value.trim();if(!email)return;$('loginBtn').disabled=true;$('loginMsg').textContent='Sending…';
-  const{error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});$('loginBtn').disabled=false;
-  if(error){$('loginMsg').textContent=error.message;return}
-  $('loginStep1').hidden=true;$('loginStep2').hidden=false;$('loginSent').textContent=`We sent a sign-in link to ${email}. Open the email on this phone or computer and tap "Sign in". It brings you straight back here, signed in.`;$('loginMsg').textContent=''};
-$('loginBack').onclick=()=>{$('loginStep2').hidden=true;$('loginStep1').hidden=false;$('loginMsg').textContent=''};
+let LMODE='in';
+function setLMode(m){LMODE=m;const create=m==='up',reset=m==='reset';
+  $('loginIntro').textContent=create?'Create your account. Choose a password of at least 8 characters.':reset?'Choose a new password.':'Sign in to your budget.';
+  $('loginBtn').textContent=create?'Create account':reset?'Save new password':'Sign in';
+  $('loginEmail').hidden=reset;$('loginEmail').required=!reset;
+  $('loginPass').autocomplete=create||reset?'new-password':'current-password';$('loginPass').placeholder=reset?'New password':'Password';
+  $('loginMode').hidden=reset;$('loginForgot').hidden=create||reset;
+  $('loginMode').textContent=create?'Already have an account? Sign in':'First time here? Create your account';$('loginMsg').textContent=''}
+$('loginMode').onclick=()=>setLMode(LMODE==='up'?'in':'up');
+$('loginForgot').onclick=async()=>{const email=$('loginEmail').value.trim();if(!email){$('loginMsg').textContent='Type your email first, then tap Forgot password.';$('loginEmail').focus();return}
+  const{error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+  $('loginMsg').textContent=error?error.message:'We sent you an email with a link to set a new password.'};
+$('loginForm').onsubmit=async e=>{e.preventDefault();const email=$('loginEmail').value.trim(),password=$('loginPass').value;
+  if(password.length<8){$('loginMsg').textContent='Use at least 8 characters.';return}
+  $('loginBtn').disabled=true;$('loginMsg').textContent=LMODE==='up'?'Creating your account…':'Signing in…';let r;
+  if(LMODE==='reset')r=await sb.auth.updateUser({password});
+  else if(LMODE==='up')r=await sb.auth.signUp({email,password});
+  else r=await sb.auth.signInWithPassword({email,password});
+  $('loginBtn').disabled=false;
+  if(r.error){const m=r.error.message||'';$('loginMsg').textContent=/invalid login/i.test(m)?'Wrong email or password.':/already registered/i.test(m)?'That email already has an account. Tap "Already have an account? Sign in".':/signups? not allowed|disabled/i.test(m)?'New accounts are switched off for this app.':m;return}
+  if(LMODE==='reset'){setLMode('in');$('loginMsg').textContent='Password saved.';if(r.data&&r.data.user)boot(r.data.user);return}
+  if(LMODE==='up'&&!(r.data&&r.data.session)){$('loginMsg').textContent='Account created. Check your email to confirm it, then sign in here.';setLMode('in');return}
+  $('loginPass').value='';$('loginMsg').textContent=''};
 
 /* ---------- load ---------- */
 async function boot(user){USER=user;$('login').hidden=true;setStatus('Loading your budget…');
@@ -668,7 +690,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 if(!sb){document.body.innerHTML='<div style="padding:32px;font:16px system-ui;max-width:560px">My Budget is not connected to its database yet. Add your Supabase URL and anon key to <b>config.js</b>.</div>'}
 else{
   sb.auth.getSession().then(({data})=>{if(data.session)boot(data.session.user);else showLogin()});
-  sb.auth.onAuthStateChange((ev,session)=>{if(ev==='SIGNED_IN'&&session&&(!USER||USER.id!==session.user.id))boot(session.user);if(ev==='SIGNED_OUT'){USER=null;showLogin()}});
+  sb.auth.onAuthStateChange((ev,session)=>{if(ev==='PASSWORD_RECOVERY'){showLogin();setLMode('reset');return}if(ev==='SIGNED_IN'&&session&&(!USER||USER.id!==session.user.id))boot(session.user);if(ev==='SIGNED_OUT'){USER=null;showLogin()}});
 }
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 }
